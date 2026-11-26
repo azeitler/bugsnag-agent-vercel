@@ -2,6 +2,14 @@ import { VercelRequest, VercelResponse } from '@vercel/node';
 import axios from 'axios';
 
 const BUGSNAG_ENDPOINT = 'https://notify.bugsnag.com/';
+const BUGSNAG_SESSIONS_ENDPOINT = 'https://sessions.bugsnag.com/';
+
+// Session reports (path ending in /sessions, e.g. /api/bugsnag/sessions or /sessions) go to the sessions endpoint;
+// every other POST (/, /notify, /api/bugsnag/notify) is an error report.
+export function targetFor(url: string | undefined): string {
+  const path = (url ?? '/').split('?')[0].replace(/\/+$/, '');
+  return path.endsWith('/sessions') ? BUGSNAG_SESSIONS_ENDPOINT : BUGSNAG_ENDPOINT;
+}
 const FORWARDED_HEADERS = [
   'bugsnag-sent-at',
   'bugsnag-api-key',
@@ -50,7 +58,7 @@ async function handleBugsnagForward(req: VercelRequest, res: VercelResponse) {
 
   try {
     console.log("Forwarding to Bugsnag", body, headers);
-    const response = await axios.post(BUGSNAG_ENDPOINT, body, { headers: headers });
+    const response = await axios.post(targetFor(req.url), body, { headers: headers });
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.status(200).json({
       message: 'Successfully forwarded to Bugsnag',
